@@ -1,4 +1,4 @@
-const V = "zip-to-github-v3";
+const V = "zip-to-github-v4";
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 const CDN = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
 self.addEventListener('install', e => {
