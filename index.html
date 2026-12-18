@@ -139,6 +139,11 @@ button.btn.ghost{background:var(--bg);color:var(--ink)}
 .stat .pill{order:1;padding:7px 14px;font-size:15px}
 .stat .big{order:2;margin:0 0 0 auto;font-size:30px;letter-spacing:-.02em}
 .stat .cap{order:3;flex:1 1 100%;font-size:14px}
+.picked{display:none;align-items:center;gap:12px;background:var(--bg);border-radius:18px;padding:10px 10px 10px 16px;box-shadow:inset 0 0 0 2px var(--green);animation:rise .5s var(--ease)}
+.picked span{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.picked button{border:0;background:#fff;color:var(--ink);font:inherit;font-weight:650;border-radius:99px;padding:8px 16px;cursor:pointer}
+#picker.chosen .picked{display:flex}
+#picker.chosen #rsearch,#picker.chosen #rlist{display:none}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(min-width:700px){body{padding-top:48px}.big{font-size:84px}}
 </style>
@@ -166,6 +171,7 @@ button.btn.ghost{background:var(--bg);color:var(--ink)}
   </div>
   <div class="card needzip" id="picker">
     <label for="rsearch">Choose a repository for this zip</label>
+    <div class="picked" id="picked"><span id="pickedName"></span><button type="button" id="pickChange">Change</button></div>
     <input id="rsearch" type="text" placeholder="Search your repositories..." autocomplete="off" spellcheck="false">
     <div class="rlist" id="rlist"><div class="rempty">Connect GitHub in Setup to load your repositories.</div></div>
     <select id="repo" class="hide" aria-hidden="true"></select>
@@ -362,7 +368,8 @@ $('file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; lo
 $('drop').ondragover = e => { e.preventDefault(); $('drop').classList.add('over'); };
 $('drop').ondragleave = () => $('drop').classList.remove('over');
 $('drop').ondrop = e => { e.preventDefault(); $('drop').classList.remove('over'); loadZip(e.dataTransfer.files[0]); };
-function resetRepo() { $('repo').value = ''; $('branch').value = ''; $('dest').value = ''; $('rsearch').value = ''; if (allRepos.length) renderList(); }
+function resetRepo() { $('picker').classList.remove('chosen'); $('repo').value = ''; $('branch').value = ''; $('dest').value = ''; $('rsearch').value = ''; if (allRepos.length) renderList(); }
+$('pickChange').onclick = () => { $('picker').classList.remove('chosen'); $('rsearch').focus(); };
 function focusPicker() {
   if (!connected) return;
   $('picker').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'nearest' });
@@ -388,7 +395,7 @@ function renderList() {
     const o = document.createElement('small'); o.textContent = r.owner.login;
     b.append(n, o);
     if (r.private) { const m = document.createElement('em'); m.textContent = 'private'; b.appendChild(m); }
-    b.onclick = () => { $('repo').value = r.full_name; $('repo').onchange(); renderList(); toast(r.full_name + ' selected'); };
+    b.onclick = () => { $('repo').value = r.full_name; $('repo').onchange(); $('pickedName').textContent = r.full_name; $('picker').classList.add('chosen'); renderList(); toast(r.full_name + ' selected'); };
     box.appendChild(b);
   });
 }
