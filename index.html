@@ -109,7 +109,7 @@ nav button.on{background:transparent}
   main{max-width:1120px}
   header{padding:6px 4px 26px}
   h1{font-size:46px}.sub{font-size:19px}.logo{width:78px;height:78px;border-radius:24px}
-  nav{top:24px;bottom:auto;width:300px}
+  nav{top:24px;bottom:auto;width:380px}
   @keyframes navin{from{transform:translate(-50%,-180%);opacity:0}}
   #home{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
   #home.nozip{grid-template-columns:minmax(0,640px);justify-content:center}
@@ -121,6 +121,7 @@ nav button.on{background:transparent}
   #home>#target{grid-column:2;grid-row:1}
   #home>#picker{grid-column:2;grid-row:2/span 3}
   #home>#logCard{grid-column:1/-1;grid-row:5}
+  #histTab{max-width:640px;margin:0 auto}
   .card{padding:30px}.big{margin:40px 0 22px}
   .rlist{max-height:440px}
   #setup{max-width:560px;margin:0 auto}
@@ -149,6 +150,16 @@ button.btn.ghost{background:var(--bg);color:var(--ink)}
 #picker.chosen .picked{display:flex}
 #picker.chosen #rsearch,#picker.chosen #rlist{display:none}
 .install{margin-top:12px;background:var(--ink);color:#fff;border:0;border-radius:99px;padding:9px 18px;font:inherit;font-weight:650;font-size:15px;cursor:pointer}
+button.act.cancel{background:var(--red)}
+.ht{margin:0 0 6px;font-size:18px}
+.hrow{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+#hlist .hrow:first-child{border-top:0}
+.hmeta{flex:1;min-width:0}.hmeta b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hmeta small{color:var(--mute);font-size:13px}
+.hrow a{color:var(--green);font-weight:650;font-size:14px;text-decoration:none}
+.hrow button{border:0;border-radius:99px;padding:8px 15px;font:inherit;font-weight:650;font-size:14px;cursor:pointer;background:var(--redbg);color:var(--red)}
+.hrow button.redo{background:var(--okbg);color:var(--green)}
+.hrow button:disabled{opacity:.5}
+.hrow.undone .hmeta{opacity:.55}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(min-width:700px){body{padding-top:48px}.big{font-size:84px}}
 </style>
@@ -191,8 +202,17 @@ button.btn.ghost{background:var(--bg);color:var(--ink)}
     <div class="tile"><span class="k">Files</span><span class="v" id="tFiles">--</span></div>
     <div class="tile"><span class="k">Progress</span><span class="v" id="tProg">0%</span><div class="bar"><i id="barI"></i></div></div>
   </div>
-  <button class="act needzip" id="go" disabled style="width:100%;margin-bottom:14px;min-height:110px"><span class="k" id="goK">Add a zip first</span><span class="v">Commit to GitHub</span></button>
+  <button class="act needzip" id="go" disabled style="width:100%;margin-bottom:14px;min-height:110px"><span class="k" id="goK">Add a zip first</span><span class="v" id="goV">Commit to GitHub</span></button>
   <div class="card hide" id="logCard"><div id="log"></div></div>
+</div>
+
+<div id="histTab" class="pane hide">
+  <div class="card" id="history">
+    <h3 class="ht">Recent commits</h3>
+    <p class="hint" style="margin:0 0 6px">Saved on this device. Your last 10 uploads.</p>
+    <div id="hlist"></div>
+    <div class="rempty" id="hempty">No uploads yet. Your commits will show up here.</div>
+  </div>
 </div>
 
 <div id="setup" class="pane hide">
@@ -210,6 +230,7 @@ button.btn.ghost{background:var(--bg);color:var(--ink)}
 <div id="toast" role="status" aria-live="polite"></div>
 <nav id="nav"><i id="ind"></i>
   <button class="on" data-t="home">Home</button>
+  <button data-t="histTab">History</button>
   <button data-t="setup">Setup</button>
 </nav>
 
@@ -217,7 +238,7 @@ button.btn.ghost{background:var(--bg);color:var(--ink)}
 <script>
 const $ = id => document.getElementById(id);
 const API = 'https://api.github.com';
-let token = '', files = [], connected = false, busy = false;
+let token = '', files = [], connected = false, busy = false, ctrl = null, cancelled = false, locked = false, createdBranch = false, initCommit = false;
 
 const log = (t, c) => { $('logCard').classList.remove('hide'); const d = document.createElement('div'); if (c) d.className = c; d.textContent = t; $('log').appendChild(d); $('log').scrollTop = 1e9; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -235,8 +256,8 @@ function refresh() {
   sw($('cBr'), branch ? 'Branch: ' + branch : 'No branch'); sw($('cDe'), dest ? 'Folder: ' + dest : 'Repo root');
   sw($('tFiles'), files.length ? String(files.length) : '--');
   const ready = connected && repo && files.length && !busy;
-  $('go').disabled = !ready;
-  $('goK').textContent = ready ? files.length + ' files ready' : !connected ? 'Connect first' : !files.length ? 'Add a zip first' : !repo ? 'Choose a repository' : '--';
+  $('go').disabled = busy ? locked : !ready;
+  $('goK').textContent = busy ? (locked ? 'Finishing up...' : 'Uploading, tap to stop') : ready ? files.length + ' files ready' : !connected ? 'Connect first' : !files.length ? 'Add a zip first' : !repo ? 'Choose a repository' : '--';
   if (busy || doneHold) return;
   if (!connected) status('', 'Not connected', '--', 'Open Setup and connect GitHub to begin.');
   else if (!files.length) status('ok', 'Connected', '--', 'Add a zip above to get started.');
@@ -247,8 +268,8 @@ function setProg(v) { $('barI').style.width = v + '%'; $('barI').classList.toggl
 
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#nav button').forEach(x => x.classList.toggle('on', x === b));
-  ['home', 'setup'].forEach(id => { const p = $(id); p.classList.toggle('hide', id !== b.dataset.t); if (id === b.dataset.t) { p.classList.remove('in'); void p.offsetWidth; p.classList.add('in'); } });
-  moveInd();
+  ['home', 'histTab', 'setup'].forEach(id => { const p = $(id); p.classList.toggle('hide', id !== b.dataset.t); if (id === b.dataset.t) { p.classList.remove('in'); void p.offsetWidth; p.classList.add('in'); } });
+  moveInd(); if (b.dataset.t === 'histTab') renderHistory();
   refresh();
 });
 ['repo', 'branch', 'dest'].forEach(id => $(id).addEventListener('input', refresh));
@@ -256,14 +277,14 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
 async function api(path, opts = {}, tries = 4) {
   for (let i = 0; i < tries; i++) {
     const r = await fetch(path.startsWith('http') ? path : API + path, {
-      ...opts,
+      ...opts, signal: opts.free ? undefined : (ctrl ? ctrl.signal : undefined),
       headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
       body: opts.body ? JSON.stringify(opts.body) : undefined
     });
     if ((r.status === 403 || r.status === 429) && i < tries - 1) {
       const wait = (+r.headers.get('retry-after') || 5 * (i + 1)) * 1000;
       log('GitHub asked to slow down, waiting ' + Math.round(wait / 1000) + 's...');
-      await sleep(wait); continue;
+      await sleep(wait); if (cancelled) throw new DOMException('Cancelled', 'AbortError'); continue;
     }
     const data = await r.json().catch(() => ({}));
     if (!r.ok) { const e = new Error(data.message || r.statusText); e.status = r.status; throw e; }
@@ -319,7 +340,8 @@ async function commit() {
   }
   if (dest) paths = paths.map(p => dest + '/' + p);
 
-  busy = true; $('go').disabled = true; $('log').textContent = ''; setProg(0);
+  busy = true; cancelled = false; locked = false; createdBranch = false; initCommit = false; ctrl = new AbortController();
+  $('go').classList.add('cancel'); $('goV').textContent = 'Cancel'; $('go').disabled = false; $('goK').textContent = 'Uploading, tap to stop'; $('log').textContent = ''; setProg(0);
   status('busy', 'Uploading', '0/' + files.length, 'Sending files to ' + repo + '...');
   try {
     let baseSha = null;
@@ -329,19 +351,19 @@ async function commit() {
       log('Branch not found, creating it...');
       const info = (await api(`/repos/${repo}`)).data;
       if (e.status === 409 || info.size === 0) {
-        await api(`/repos/${repo}/contents/.gitkeep`, { method: 'PUT', body: { message: 'Initialize repository', content: '', branch } });
+        await api(`/repos/${repo}/contents/.gitkeep`, { method: 'PUT', body: { message: 'Initialize repository', content: '', branch } }); initCommit = true;
         baseSha = (await api(`/repos/${repo}/git/ref/heads/${encodeURIComponent(branch)}`)).data.object.sha;
       } else {
         const def = (await api(`/repos/${repo}/git/ref/heads/${info.default_branch}`)).data.object.sha;
         await api(`/repos/${repo}/git/refs`, { method: 'POST', body: { ref: 'refs/heads/' + branch, sha: def } });
-        baseSha = def;
+        baseSha = def; createdBranch = true;
       }
     }
     const baseTree = (await api(`/repos/${repo}/git/commits/${baseSha}`)).data.tree.sha;
 
     const tree = new Array(paths.length); let done = 0, i = 0;
     async function worker() {
-      while (i < files.length) {
+      while (i < files.length && !cancelled) {
         const k = i++;
         const b64 = await files[k].entry.async('base64');
         const { data } = await api(`/repos/${repo}/git/blobs`, { method: 'POST', body: { content: b64, encoding: 'base64' } });
@@ -356,18 +378,30 @@ async function commit() {
     log('Creating commit...');
     const newTree = (await api(`/repos/${repo}/git/trees`, { method: 'POST', body: { base_tree: baseTree, tree } })).data.sha;
     const c = (await api(`/repos/${repo}/git/commits`, { method: 'POST', body: { message: $('msg').value || 'Upload files from zip', tree: newTree, parents: [baseSha] } })).data;
+    if (cancelled) throw new DOMException('Cancelled', 'AbortError');
+    locked = true; $('go').disabled = true; $('goK').textContent = 'Finishing up...';
     await api(`/repos/${repo}/git/refs/heads/${encodeURIComponent(branch)}`, { method: 'PATCH', body: { sha: c.sha } });
     setProg(100); busy = false;
-    status('ok', 'Done', files.length + ' files', 'Committed to ' + repo + ' on ' + branch + '.'); burst();
+    status('ok', 'Done', files.length + ' files', 'Committed to ' + repo + ' on ' + branch + '. You can undo it from History.'); burst();
+    addHistory({ repo, branch, base: baseSha, sha: c.sha, n: files.length, t: Date.now(), state: 'applied' });
     doneHold = true; files = []; resetRepo(); $('drop').firstElementChild.textContent = 'Drop a .zip here'; refresh();
     log(`https://github.com/${repo}/commit/${c.sha}`, 'ok');
-  } catch (e) { busy = false; status('', 'Failed', '--', e.message); log('Failed: ' + e.message, 'err'); }
+  } catch (e) {
+    busy = false;
+    if (cancelled || e.name === 'AbortError') {
+      let note = 'Nothing was committed. Uploaded files were discarded.';
+      if (createdBranch) { try { await api(`/repos/${repo}/git/refs/heads/${encodeURIComponent(branch)}`, { method: 'DELETE', free: true }); } catch (_) {} }
+      if (initCommit) note += ' (The empty repo was initialised with a .gitkeep file.)';
+      doneHold = true; setProg(0); status('', 'Cancelled', '--', note); log('Cancelled. ' + note, 'err'); toast('Upload cancelled');
+    } else { status('', 'Failed', '--', e.message); log('Failed: ' + e.message, 'err'); }
+  }
+  ctrl = null; locked = false; $('go').classList.remove('cancel'); $('goV').textContent = 'Commit to GitHub'; refresh();
   $('go').disabled = !(connected && files.length);
 }
 
 $('connect').onclick = connect;
 $('tok').addEventListener('keydown', e => e.key === 'Enter' && connect());
-$('go').onclick = commit;
+$('go').onclick = () => { if (!busy) { commit(); return; } if (!locked) { cancelled = true; if (ctrl) ctrl.abort(); $('goK').textContent = 'Cancelling...'; $('go').disabled = true; } };
 $('drop').onclick = () => $('file').click();
 $('drop').onkeydown = e => (e.key === 'Enter' || e.key === ' ') && $('file').click();
 $('file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; loadZip(f); };
@@ -442,6 +476,43 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); dip = e; $('i
 $('install').onclick = async () => { if (!dip) return; dip.prompt(); await dip.userChoice; dip = null; $('install').classList.add('hide'); };
 addEventListener('appinstalled', () => { $('install').classList.add('hide'); toast('App installed'); });
 if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+let hist = [];
+try { hist = JSON.parse(localStorage.getItem('gh_zip_hist') || '[]').slice(0, 10); } catch (_) {}
+function saveHist() { try { localStorage.setItem('gh_zip_hist', JSON.stringify(hist)); } catch (_) {} }
+function addHistory(h) { hist.unshift(h); hist = hist.slice(0, 10); saveHist(); renderHistory(); }
+function renderHistory() {
+  const box = $('hlist'); box.textContent = ''; $('hempty').classList.toggle('hide', !!hist.length);
+  hist.forEach((h, i) => {
+    const r = document.createElement('div'); r.className = 'hrow' + (h.state === 'undone' ? ' undone' : '');
+    const m = document.createElement('div'); m.className = 'hmeta';
+    const b = document.createElement('b'); b.textContent = h.repo;
+    const sm = document.createElement('small');
+    sm.textContent = h.branch + ', ' + h.n + ' files, ' + new Date(h.t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + (h.state === 'undone' ? ', undone' : '');
+    m.append(b, sm);
+    const a = document.createElement('a'); a.href = 'https://github.com/' + h.repo + '/commit/' + h.sha; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'View';
+    const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = h.state === 'undone' ? 'Restore' : 'Undo';
+    if (h.state === 'undone') btn.className = 'redo';
+    btn.onclick = () => flip(i, btn);
+    r.append(m, a, btn); box.appendChild(r);
+  });
+}
+async function flip(i, btn) {
+  const h = hist[i]; if (!h) return;
+  if (busy) { toast('Wait for the upload to finish'); return; }
+  if (!token) token = $('tok').value.trim();
+  if (!token) { toast('Connect GitHub in Setup first'); document.querySelector('#nav [data-t=setup]').click(); return; }
+  const undo = h.state !== 'undone', target = undo ? h.base : h.sha, expect = undo ? h.sha : h.base;
+  btn.disabled = true;
+  try {
+    const ref = `/repos/${h.repo}/git/refs/heads/${encodeURIComponent(h.branch)}`;
+    const cur = (await api(ref.replace('/git/refs/', '/git/ref/'))).data.object.sha;
+    if (cur !== expect && !confirm('This branch has changed since that commit. Moving it will remove newer commits from the branch. Continue?')) { btn.disabled = false; return; }
+    await api(ref, { method: 'PATCH', body: { sha: target, force: true } });
+    h.state = undo ? 'undone' : 'applied'; saveHist(); renderHistory();
+    toast(undo ? 'Commit undone, branch restored' : 'Commit restored');
+  } catch (e) { btn.disabled = false; toast('Failed: ' + e.message); }
+}
+renderHistory();
 const saved = localStorage.getItem('gh_zip_token');
 if (saved) { $('tok').value = saved; $('remember').checked = true; }
 refresh();
