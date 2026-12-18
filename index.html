@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Zip to GitHub</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#f0f0ee">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <style>
 :root{--bg:#f0f0ee;--card:#fff;--ink:#1c1c1e;--mute:#8e8e93;--line:#e4e4e1;--green:#2ca86f;--orange:#df7a56;--dark:#2a2a2c;--red:#d63f3f;--redbg:#fbe4e4;--okbg:#dff3e8;--ambbg:#fdf0d6;--amb:#b7791f}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -144,6 +148,7 @@ button.btn.ghost{background:var(--bg);color:var(--ink)}
 .picked button{border:0;background:#fff;color:var(--ink);font:inherit;font-weight:650;border-radius:99px;padding:8px 16px;cursor:pointer}
 #picker.chosen .picked{display:flex}
 #picker.chosen #rsearch,#picker.chosen #rlist{display:none}
+.install{margin-top:12px;background:var(--ink);color:#fff;border:0;border-radius:99px;padding:9px 18px;font:inherit;font-weight:650;font-size:15px;cursor:pointer}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(min-width:700px){body{padding-top:48px}.big{font-size:84px}}
 </style>
@@ -151,7 +156,8 @@ button.btn.ghost{background:var(--bg);color:var(--ink)}
 <body>
 <main>
 <header>
-  <div><h1>Zip to GitHub</h1><p class="sub">Commits a whole zip in one go</p></div>
+  <div><h1>Zip to GitHub</h1><p class="sub">Commits a whole zip in one go</p>
+    <button class="install hide" id="install" type="button">Install app</button></div>
   <div class="logo" aria-hidden="true"><svg width="48" height="48" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#df7a56"/><path d="M24 33V16M17 22.5l7-7 7 7" stroke="#1c1c1e" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
 </header>
 
@@ -431,6 +437,11 @@ document.addEventListener('pointerdown', e => {
 $('pill').parentElement.classList.add('stat');
 addEventListener('resize', moveInd);
 requestAnimationFrame(moveInd); if (document.fonts) document.fonts.ready.then(moveInd);
+let dip = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); dip = e; $('install').classList.remove('hide'); });
+$('install').onclick = async () => { if (!dip) return; dip.prompt(); await dip.userChoice; dip = null; $('install').classList.add('hide'); };
+addEventListener('appinstalled', () => { $('install').classList.add('hide'); toast('App installed'); });
+if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
 const saved = localStorage.getItem('gh_zip_token');
 if (saved) { $('tok').value = saved; $('remember').checked = true; }
 refresh();

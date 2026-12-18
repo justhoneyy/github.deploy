@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Zip to GitHub",
+  "short_name": "Zip to GitHub",
+  "description": "Commit a whole zip, with all folders, to GitHub in one go",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f0f0ee",
+  "theme_color": "#f0f0ee",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
