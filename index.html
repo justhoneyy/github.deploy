@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zip to GitHub</title>
+<style>
+:root{--bg:#f0f0ee;--card:#fff;--ink:#1c1c1e;--mute:#8e8e93;--line:#e4e4e1;--green:#2ca86f;--orange:#df7a56;--dark:#2a2a2c;--red:#d63f3f;--redbg:#fbe4e4;--okbg:#dff3e8;--ambbg:#fdf0d6;--amb:#b7791f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:22px 16px 120px}
+main{max-width:520px;margin:0 auto}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:6px 6px 18px}
+h1{font-size:34px;line-height:1.1;margin:0;font-weight:750;letter-spacing:-.02em}
+.sub{color:var(--mute);font-size:17px;margin:6px 0 0}
+.logo{flex:0 0 auto;width:68px;height:68px;border-radius:20px;background:#fafaf7;display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.card{background:var(--card);border-radius:30px;padding:24px;margin-bottom:14px;box-shadow:0 2px 10px rgba(0,0,0,.04)}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:9px 18px;border-radius:99px;font-weight:600;font-size:16px;background:var(--redbg);color:var(--red)}
+.pill::before{content:"";width:10px;height:10px;background:currentColor;border-radius:2px}
+.pill.ok{background:var(--okbg);color:var(--green)}.pill.ok::before{border-radius:50%}
+.pill.busy{background:var(--ambbg);color:var(--amb)}.pill.busy::before{border-radius:50%}
+.big{font-size:72px;line-height:1;font-weight:800;letter-spacing:-.03em;margin:34px 0 18px;color:#99999e}
+.big.live{color:var(--ink)}
+.cap{color:var(--mute);font-size:17px;margin:0}
+#drop{border:2px dashed #d4d4d0;border-radius:30px;padding:56px 16px;min-height:260px;display:flex;flex-direction:column;justify-content:center;font-size:17px;text-align:center;color:var(--mute);cursor:pointer;transition:.15s;margin-bottom:14px;background:transparent}
+#drop b{color:var(--ink);display:block;font-size:28px;letter-spacing:-.02em;margin-bottom:6px;word-break:break-all}
+#drop::before{content:"";display:block;width:68px;height:68px;margin:0 auto 18px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle cx='24' cy='24' r='24' fill='%23dff3e8'/%3E%3Cpath d='M24 32V16M17 22.5l7-7 7 7' stroke='%232ca86f' stroke-width='3.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
+#drop.over,#drop:hover{border-color:var(--green);background:#fff}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.tile{background:var(--card);border-radius:28px;padding:20px 22px;min-height:132px;box-shadow:0 2px 10px rgba(0,0,0,.04);display:flex;flex-direction:column;justify-content:space-between;min-width:0}
+.tile .k{color:var(--mute);font-size:16px}
+.tile .v{font-size:25px;font-weight:700;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile .n{color:var(--mute);font-size:15px}
+button.act{background:var(--green);color:#fff;border:0;text-align:left;cursor:pointer;font:inherit;border-radius:28px;padding:20px 22px;min-height:132px;display:flex;flex-direction:column;justify-content:space-between;transition:transform .1s,opacity .15s}
+button.act:active:not(:disabled){transform:scale(.97)}
+button.act:disabled{opacity:.45;cursor:not-allowed}
+button.act .k{font-size:16px;opacity:.85}button.act .v{font-size:30px;font-weight:750}
+.bar{height:8px;background:#ececea;border-radius:4px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;width:0;background:var(--green);transition:width .2s}
+label{display:block;color:var(--mute);font-size:15px;margin:16px 0 6px}label:first-child{margin-top:0}
+input[type=text],input[type=password],select{width:100%;font:inherit;color:var(--ink);padding:14px 16px;background:var(--bg);border:2px solid transparent;border-radius:16px}
+input:focus,select:focus{outline:none;border-color:var(--green);background:#fff}
+.chk{display:flex;gap:10px;align-items:center;margin-top:16px;font-size:15px}.chk input{width:20px;height:20px;accent-color:var(--green)}.chk label{margin:0;color:var(--ink)}
+button.btn{margin-top:16px;width:100%;background:var(--ink);color:#fff;border:0;border-radius:99px;padding:15px;font:inherit;font-weight:650;cursor:pointer}
+button.btn:disabled{opacity:.5}
+.hint{color:var(--mute);font-size:14px;margin:12px 0 0}.hint a{color:var(--green)}
+#log{font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;color:var(--mute);max-height:170px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+#log .ok{color:var(--green)}#log .err{color:var(--red)}
+.hide{display:none!important}
+nav{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);width:min(calc(100% - 32px),488px);background:var(--dark);border-radius:99px;padding:8px;display:flex;gap:4px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+nav button{flex:1;background:transparent;border:0;color:#a9a9ae;font:inherit;font-weight:650;font-size:17px;padding:16px 0;border-radius:99px;cursor:pointer;transition:.15s}
+nav button.on{background:#fff;color:var(--ink)}
+:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.rlist{margin-top:10px;max-height:290px;overflow:auto;border-radius:18px;background:var(--bg);padding:6px}
+.ritem{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:0;border-radius:14px;padding:13px 14px;font:inherit;color:var(--ink);cursor:pointer;transition:background .2s,box-shadow .2s}
+.ritem:hover{background:#fff}
+.ritem.on{background:#fff;box-shadow:inset 0 0 0 2px var(--green)}
+.ritem span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ritem small{color:var(--mute);font-size:13px}
+.ritem em{font-style:normal;font-size:12px;background:var(--line);padding:2px 9px;border-radius:99px;color:var(--mute)}
+.rempty{padding:18px;color:var(--mute);text-align:center}
+
+:root{--spring:cubic-bezier(.2,.9,.25,1.12);--ease:cubic-bezier(.22,1,.36,1)}
+@keyframes rise{from{opacity:0;transform:translateY(24px) scale(.97)}to{opacity:1;transform:none}}
+header{animation:rise .8s var(--ease) backwards}
+.pane.in>*{animation:rise .75s var(--ease) backwards}
+.pane.in>*:nth-child(2){animation-delay:.07s}.pane.in>*:nth-child(3){animation-delay:.14s}.pane.in>*:nth-child(4){animation-delay:.21s}.pane.in>*:nth-child(5){animation-delay:.28s}.pane.in>*:nth-child(6){animation-delay:.35s}
+@keyframes swap{from{opacity:0;transform:translateY(45%)}to{opacity:1;transform:none}}
+.swap{animation:swap .5s var(--ease)}
+.stat{position:relative;overflow:hidden}
+.pill{transition:background .4s,color .4s}
+@keyframes blink{50%{transform:scale(.5);opacity:.5}}
+.pill.busy::before{animation:blink 1s ease-in-out infinite}
+.target{position:relative;overflow:hidden;background:#2f55d4;color:#fff;border-radius:30px;padding:26px 24px 30px;margin-bottom:14px;cursor:pointer;box-shadow:0 12px 30px rgba(47,85,212,.28);transition:transform .45s var(--spring)}
+.target:hover{transform:translateY(-3px)}.target:active{transform:scale(.985)}
+.tk{position:relative;color:rgba(255,255,255,.72);font-size:15px}
+.tname{position:relative;margin:12px 0 18px;line-height:1.05;word-break:break-word}
+.own{display:block;color:rgba(255,255,255,.72);font-size:18px;font-weight:600;margin-bottom:6px}
+.rep{display:block;font-size:clamp(32px,10vw,46px);font-weight:800;letter-spacing:-.03em}
+.chips{position:relative;display:flex;gap:8px;flex-wrap:wrap}
+.chip{background:rgba(255,255,255,.18);padding:7px 14px;border-radius:99px;font-size:14px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip.edit{background:#fff;color:#2f55d4}
+.tbar{position:absolute;left:0;bottom:0;height:5px;width:0;background:#fff;transition:width .3s var(--ease)}
+#drop{transition:transform .4s var(--spring),border-color .2s,background .2s}
+#drop.over{transform:scale(1.025)}
+#drop.pop{animation:pop .55s var(--spring)}
+@keyframes pop{40%{transform:scale(1.04);border-color:var(--green);background:#fff}}
+button.act{position:relative;overflow:hidden}
+button.act::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.28) 50%,transparent 65%);transform:translateX(-120%);animation:sweep 3.6s ease-in-out infinite;pointer-events:none}
+button.act:disabled::after{display:none}
+@keyframes sweep{0%,55%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+.rip{position:absolute;border-radius:50%;background:rgba(255,255,255,.4);width:20px;height:20px;margin:-10px 0 0 -10px;animation:rip .7s var(--ease) forwards;pointer-events:none}
+@keyframes rip{to{transform:scale(18);opacity:0}}
+.bar i.run{background:linear-gradient(90deg,var(--green),#7be0b0,var(--green));background-size:200% 100%;animation:flow 1.1s linear infinite}
+@keyframes flow{to{background-position:-200% 0}}
+.dot{position:absolute;left:64px;top:46px;width:9px;height:9px;border-radius:3px;pointer-events:none;animation:fly 1.1s var(--ease) forwards}
+@keyframes fly{to{transform:translate(var(--x),var(--y)) scale(.3) rotate(260deg);opacity:0}}
+nav{animation:navin .9s var(--spring) .3s backwards}
+@keyframes navin{from{transform:translate(-50%,160%);opacity:0}}
+nav button{position:relative;z-index:1}
+nav button.on{background:transparent}
+#ind{position:absolute;top:8px;bottom:8px;left:0;width:0;background:#fff;border-radius:99px;transition:transform .55s var(--spring),width .55s var(--spring)}
+@media(min-width:700px){main{max-width:640px}}
+@media(hover:hover){button.act:hover:not(:disabled){filter:brightness(1.07)}nav button:not(.on):hover{color:#fff}.tile{transition:transform .35s var(--spring)}.tile:hover{transform:translateY(-3px)}}
+@media(min-width:960px){
+  body{padding:104px 40px 56px}
+  main{max-width:1120px}
+  header{padding:6px 4px 26px}
+  h1{font-size:46px}.sub{font-size:19px}.logo{width:78px;height:78px;border-radius:24px}
+  nav{top:24px;bottom:auto;width:420px}
+  @keyframes navin{from{transform:translate(-50%,-180%);opacity:0}}
+  #home{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+  #home>*{margin-bottom:0!important}
+  #home>.stat{grid-column:1;grid-row:1}
+  #target{grid-column:1;grid-row:2}
+  #drop{grid-column:2;grid-row:1/span 2;align-self:stretch;min-height:0}
+  #home>.grid{grid-column:1;grid-row:3;gap:20px}
+  #home>.act{grid-column:2;grid-row:3;align-self:stretch;min-height:132px!important}
+  #logCard{grid-column:1/-1;grid-row:4}
+  .card{padding:30px}.big{margin:40px 0 22px}
+  .two{display:grid;grid-template-columns:1.1fr 1fr;gap:44px;align-items:start}
+  .rlist{max-height:440px}
+  #setup{max-width:560px;margin:0 auto}
+  #repoTab>.card{padding:34px}
+}
+#toast{position:fixed;left:50%;bottom:104px;z-index:20;transform:translate(-50%,30px) scale(.96);opacity:0;pointer-events:none;background:var(--ink);color:#fff;padding:14px 20px;border-radius:99px;font-weight:600;font-size:15px;display:flex;align-items:center;gap:10px;box-shadow:0 10px 28px rgba(0,0,0,.22);max-width:calc(100% - 32px);transition:transform .5s var(--spring),opacity .3s}
+#toast.show{transform:translate(-50%,0) scale(1);opacity:1}
+#toast i{flex:0 0 auto;width:22px;height:22px;border-radius:50%;background:var(--green);display:grid;place-items:center}
+#toast span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(min-width:960px){#toast{bottom:auto;top:96px;transform:translate(-50%,-30px) scale(.96)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(min-width:700px){body{padding-top:48px}.big{font-size:84px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><h1>Zip to GitHub</h1><p class="sub">Commits a whole zip in one go</p></div>
+  <div class="logo" aria-hidden="true"><svg width="48" height="48" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#df7a56"/><path d="M24 33V16M17 22.5l7-7 7 7" stroke="#1c1c1e" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+</header>
+
+<div id="home" class="pane in">
+  <div class="card">
+    <span class="pill" id="pill">Not connected</span>
+    <div class="big" id="big">--</div>
+    <p class="cap" id="cap">Open Setup and connect GitHub to begin.</p>
+  </div>
+  <div class="target" id="target" role="button" tabindex="0">
+    <span class="tk">Committing to</span>
+    <div class="tname"><span class="own" id="tOwn">Destination</span><span class="rep" id="tRep">Not selected</span></div>
+    <div class="chips"><span class="chip" id="cBr">No branch</span><span class="chip" id="cDe">Repo root</span><span class="chip edit">Change</span></div>
+    <i class="tbar" id="tBar"></i>
+  </div>
+  <div id="drop" role="button" tabindex="0"><b>Drop a .zip here</b>or tap to choose one</div>
+  <input id="file" type="file" accept=".zip" class="hide">
+  <div class="grid">
+    <div class="tile"><span class="k">Files</span><span class="v" id="tFiles">--</span></div>
+    <div class="tile"><span class="k">Progress</span><span class="v" id="tProg">0%</span><div class="bar"><i id="barI"></i></div></div>
+  </div>
+  <button class="act" id="go" disabled style="width:100%;margin-bottom:14px;min-height:110px"><span class="k" id="goK">Add a zip first</span><span class="v">Commit to GitHub</span></button>
+  <div class="card hide" id="logCard"><div id="log"></div></div>
+</div>
+
+<div id="repoTab" class="pane hide">
+  <div class="card">
+    <div class="two"><div>
+    <label for="rsearch">Repository</label>
+    <input id="rsearch" type="text" placeholder="Search your repositories..." autocomplete="off" spellcheck="false">
+    <div class="rlist" id="rlist"><div class="rempty">Connect GitHub in Setup to load your repositories.</div></div>
+    <select id="repo" class="hide" aria-hidden="true"></select>
+    </div><div>
+    <label for="branch">Branch</label><input id="branch" type="text" placeholder="main">
+    <label for="dest">Folder inside repo (optional)</label><input id="dest" type="text" placeholder="Leave empty for the root">
+    <label for="msg">Commit message</label><input id="msg" type="text" value="Upload files from zip">
+    <div class="chk"><input type="checkbox" id="strip" checked><label for="strip">Remove the zip's top-level folder</label></div>
+    <p class="hint">Keep this on for zips downloaded from GitHub, which wrap everything in a Repo-main folder.</p>
+  </div></div>
+  </div>
+</div>
+
+<div id="setup" class="pane hide">
+  <div class="card">
+    <label for="tok">Personal access token</label>
+    <input id="tok" type="password" placeholder="ghp_... or github_pat_..." autocomplete="off">
+    <div class="chk"><input type="checkbox" id="remember"><label for="remember">Remember token on this device</label></div>
+    <button class="btn" id="connect">Connect</button>
+    <p class="hint" id="who"></p>
+    <p class="hint">Create a token at <a href="https://github.com/settings/tokens/new?scopes=repo&description=Zip%20uploader" target="_blank" rel="noopener">github.com/settings/tokens</a> with the repo scope, or a fine-grained token with Contents read and write. It is only sent to api.github.com.</p>
+  </div>
+</div>
+</main>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<nav id="nav"><i id="ind"></i>
+  <button class="on" data-t="home">Home</button>
+  <button data-t="repoTab">Repo</button>
+  <button data-t="setup">Setup</button>
+</nav>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const API = 'https://api.github.com';
+let token = '', files = [], connected = false, busy = false;
+
+const log = (t, c) => { $('logCard').classList.remove('hide'); const d = document.createElement('div'); if (c) d.className = c; d.textContent = t; $('log').appendChild(d); $('log').scrollTop = 1e9; };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function status(kind, pill, big, cap) {
+  const pe = $('pill'), ch = pe.textContent !== pill; pe.className = 'pill ' + kind; pe.textContent = pill; if (ch) { pe.classList.add('swap'); setTimeout(() => pe.classList.remove('swap'), 500); }
+  setBig(big);
+  $('cap').textContent = cap;
+}
+function refresh() {
+  const repo = $('repo').value, branch = $('branch').value.trim(), dest = $('dest').value.trim();
+  const rp = repo ? repo.split('/') : ['Destination', 'Not selected'];
+  sw($('tOwn'), rp[0]); sw($('tRep'), rp[1]);
+  sw($('cBr'), branch ? 'Branch: ' + branch : 'No branch'); sw($('cDe'), dest ? 'Folder: ' + dest : 'Repo root');
+  sw($('tFiles'), files.length ? String(files.length) : '--');
+  const ready = connected && repo && files.length && !busy;
+  $('go').disabled = !ready;
+  $('goK').textContent = ready ? files.length + ' files ready' : !connected ? 'Connect first' : !files.length ? 'Add a zip first' : '--';
+  if (busy) return;
+  if (!connected) status('', 'Not connected', '--', 'Open Setup and connect GitHub to begin.');
+  else if (!files.length) status('ok', 'Connected', '--', 'Add a zip to see how many files it holds.');
+  else status('ok', 'Ready', files.length + ' files', 'Everything inside folders and subfolders will be committed.');
+}
+function setProg(v) { $('barI').style.width = v + '%'; $('barI').classList.toggle('run', v > 0 && v < 100); $('tBar').style.width = v + '%'; $('tProg').textContent = v + '%'; }
+
+document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#nav button').forEach(x => x.classList.toggle('on', x === b));
+  ['home', 'repoTab', 'setup'].forEach(id => { const p = $(id); p.classList.toggle('hide', id !== b.dataset.t); if (id === b.dataset.t) { p.classList.remove('in'); void p.offsetWidth; p.classList.add('in'); } });
+  moveInd();
+  refresh();
+});
+['repo', 'branch', 'dest'].forEach(id => $(id).addEventListener('input', refresh));
+
+async function api(path, opts = {}, tries = 4) {
+  for (let i = 0; i < tries; i++) {
+    const r = await fetch(path.startsWith('http') ? path : API + path, {
+      ...opts,
+      headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
+      body: opts.body ? JSON.stringify(opts.body) : undefined
+    });
+    if ((r.status === 403 || r.status === 429) && i < tries - 1) {
+      const wait = (+r.headers.get('retry-after') || 5 * (i + 1)) * 1000;
+      log('GitHub asked to slow down, waiting ' + Math.round(wait / 1000) + 's...');
+      await sleep(wait); continue;
+    }
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(data.message || r.statusText); e.status = r.status; throw e; }
+    return { data, headers: r.headers };
+  }
+}
+
+async function connect() {
+  token = $('tok').value.trim();
+  if (!token) return;
+  $('connect').disabled = true; $('who').textContent = 'Connecting...';
+  try {
+    const { data: me } = await api('/user');
+    if ($('remember').checked) localStorage.setItem('gh_zip_token', token); else localStorage.removeItem('gh_zip_token');
+    let repos = [];
+    for (let p = 1; p <= 10; p++) {
+      const { data } = await api('/user/repos?per_page=100&sort=pushed&affiliation=owner,collaborator,organization_member&page=' + p);
+      repos = repos.concat(data); if (data.length < 100) break;
+    }
+    repos = repos.filter(r => r.permissions && r.permissions.push);
+    $('repo').innerHTML = repos.map(r => `<option value="${r.full_name}" data-b="${r.default_branch}">${r.full_name}${r.private ? ' (private)' : ''}</option>`).join('');
+    $('repo').onchange = () => { $('branch').value = $('repo').selectedOptions[0]?.dataset.b || ''; refresh(); };
+    $('repo').onchange(); allRepos = repos; $('rsearch').value = ''; renderList();
+    connected = true;
+    $('who').textContent = 'Connected as ' + me.login + ' (' + repos.length + ' repos you can write to).';
+    document.querySelector('#nav [data-t=home]').click();
+  } catch (e) { connected = false; $('who').textContent = 'Could not connect: ' + e.message + '. Check the token and its scopes.'; refresh(); }
+  $('connect').disabled = false;
+}
+
+let zipObj = null;
+async function loadZip(f) {
+  if (!f) return;
+  status('busy', 'Reading zip', '--', 'Reading ' + f.name + '...'); files = [];
+  try {
+    const zip = await JSZip.loadAsync(f);
+    zip.forEach((path, entry) => {
+      if (entry.dir || /(^|\/)(__MACOSX|\.DS_Store|Thumbs\.db)(\/|$)/.test(path)) return;
+      files.push({ path, entry });
+    });
+    $('drop').firstElementChild.textContent = f.name; $('drop').classList.remove('pop'); void $('drop').offsetWidth; $('drop').classList.add('pop');
+  } catch (e) { status('', 'Zip error', '--', 'Could not read that zip: ' + e.message); return; }
+  refresh();
+}
+
+async function commit() {
+  const repo = $('repo').value, branch = $('branch').value.trim() || 'main';
+  const dest = $('dest').value.trim().replace(/^\/+|\/+$/g, '');
+  let paths = files.map(f => f.path);
+  if ($('strip').checked) {
+    const first = paths[0].split('/')[0];
+    if (paths.every(p => p.includes('/') && p.split('/')[0] === first)) paths = paths.map(p => p.slice(first.length + 1));
+  }
+  if (dest) paths = paths.map(p => dest + '/' + p);
+
+  busy = true; $('go').disabled = true; $('log').textContent = ''; setProg(0);
+  status('busy', 'Uploading', '0/' + files.length, 'Sending files to ' + repo + '...');
+  try {
+    let baseSha = null;
+    try { baseSha = (await api(`/repos/${repo}/git/ref/heads/${encodeURIComponent(branch)}`)).data.object.sha; }
+    catch (e) {
+      if (e.status !== 404 && e.status !== 409) throw e;
+      log('Branch not found, creating it...');
+      const info = (await api(`/repos/${repo}`)).data;
+      if (e.status === 409 || info.size === 0) {
+        await api(`/repos/${repo}/contents/.gitkeep`, { method: 'PUT', body: { message: 'Initialize repository', content: '', branch } });
+        baseSha = (await api(`/repos/${repo}/git/ref/heads/${encodeURIComponent(branch)}`)).data.object.sha;
+      } else {
+        const def = (await api(`/repos/${repo}/git/ref/heads/${info.default_branch}`)).data.object.sha;
+        await api(`/repos/${repo}/git/refs`, { method: 'POST', body: { ref: 'refs/heads/' + branch, sha: def } });
+        baseSha = def;
+      }
+    }
+    const baseTree = (await api(`/repos/${repo}/git/commits/${baseSha}`)).data.tree.sha;
+
+    const tree = new Array(paths.length); let done = 0, i = 0;
+    async function worker() {
+      while (i < files.length) {
+        const k = i++;
+        const b64 = await files[k].entry.async('base64');
+        const { data } = await api(`/repos/${repo}/git/blobs`, { method: 'POST', body: { content: b64, encoding: 'base64' } });
+        tree[k] = { path: paths[k], mode: '100644', type: 'blob', sha: data.sha };
+        done++; setProg(Math.round(done / files.length * 90));
+        setBig(done + '/' + files.length);
+        if (done % 10 === 0 || done === files.length) log(`Uploaded ${done} / ${files.length} files`);
+      }
+    }
+    await Promise.all([worker(), worker(), worker(), worker()]);
+
+    log('Creating commit...');
+    const newTree = (await api(`/repos/${repo}/git/trees`, { method: 'POST', body: { base_tree: baseTree, tree } })).data.sha;
+    const c = (await api(`/repos/${repo}/git/commits`, { method: 'POST', body: { message: $('msg').value || 'Upload files from zip', tree: newTree, parents: [baseSha] } })).data;
+    await api(`/repos/${repo}/git/refs/heads/${encodeURIComponent(branch)}`, { method: 'PATCH', body: { sha: c.sha } });
+    setProg(100); busy = false;
+    status('ok', 'Done', files.length + ' files', 'Committed to ' + repo + ' on ' + branch + '.'); burst();
+    log(`https://github.com/${repo}/commit/${c.sha}`, 'ok');
+  } catch (e) { busy = false; status('', 'Failed', '--', e.message); log('Failed: ' + e.message, 'err'); }
+  $('go').disabled = !(connected && files.length);
+}
+
+$('connect').onclick = connect;
+$('tok').addEventListener('keydown', e => e.key === 'Enter' && connect());
+$('go').onclick = commit;
+$('drop').onclick = () => $('file').click();
+$('drop').onkeydown = e => (e.key === 'Enter' || e.key === ' ') && $('file').click();
+$('file').onchange = e => loadZip(e.target.files[0]);
+$('drop').ondragover = e => { e.preventDefault(); $('drop').classList.add('over'); };
+$('drop').ondragleave = () => $('drop').classList.remove('over');
+$('drop').ondrop = e => { e.preventDefault(); $('drop').classList.remove('over'); loadZip(e.dataTransfer.files[0]); };
+let tt;
+function toast(msg) {
+  const t = $('toast');
+  t.innerHTML = '<i><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><span></span>';
+  t.lastChild.textContent = msg; t.classList.add('show');
+  clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2400);
+}
+let allRepos = [];
+function renderList() {
+  const q = $('rsearch').value.trim().toLowerCase(), box = $('rlist'), cur = $('repo').value;
+  $('rsearch').placeholder = 'Search ' + allRepos.length + ' repositories...';
+  const hits = allRepos.filter(r => r.full_name.toLowerCase().includes(q));
+  box.textContent = '';
+  if (!hits.length) { const d = document.createElement('div'); d.className = 'rempty'; d.textContent = allRepos.length ? 'No repository matches "' + $('rsearch').value + '".' : 'No repositories found.'; box.appendChild(d); return; }
+  hits.forEach(r => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'ritem' + (r.full_name === cur ? ' on' : '');
+    const n = document.createElement('span'); n.textContent = r.name;
+    const o = document.createElement('small'); o.textContent = r.owner.login;
+    b.append(n, o);
+    if (r.private) { const m = document.createElement('em'); m.textContent = 'private'; b.appendChild(m); }
+    b.onclick = () => { $('repo').value = r.full_name; $('repo').onchange(); renderList(); toast(r.full_name + ' selected'); };
+    box.appendChild(b);
+  });
+}
+$('rsearch').addEventListener('input', renderList);
+$('rsearch').addEventListener('keydown', e => { if (e.key === 'Enter') { const b = $('rlist').querySelector('.ritem'); if (b) b.click(); } });
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+let tw = 0, lastBig = '';
+function setBig(t) {
+  const b = $('big'), m = /^(\d+) files$/.exec(t);
+  b.className = 'big' + (t === '--' ? '' : ' live');
+  if (m && t === lastBig) return;
+  lastBig = t; const id = ++tw;
+  if (!m || calm) { b.textContent = t; return; }
+  const n = +m[1], t0 = performance.now();
+  (function f(now) { if (id !== tw) return; const p = Math.min(1, (now - t0) / 900), e = p === 1 ? 1 : 1 - Math.pow(2, -10 * p); b.textContent = Math.round(n * e) + ' files'; if (p < 1) requestAnimationFrame(f); })(t0);
+}
+function sw(el, t) { if (el.textContent === t) return; el.textContent = t; el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap'); }
+function moveInd() { const b = document.querySelector('#nav button.on'), i = $('ind'); i.style.width = b.offsetWidth + 'px'; i.style.transform = `translateX(${b.offsetLeft}px)`; }
+function burst() {
+  if (calm) return; const h = $('pill').parentElement;
+  for (let i = 0; i < 22; i++) {
+    const s = document.createElement('span'), a = Math.random() * 6.28, d = 90 + Math.random() * 140;
+    s.className = 'dot'; s.style.cssText = `--x:${Math.cos(a) * d}px;--y:${Math.sin(a) * d}px;background:${['#2ca86f', '#df7a56', '#1c1c1e', '#f2c94c'][i % 4]};animation-delay:${Math.random() * .1}s`;
+    h.appendChild(s); setTimeout(() => s.remove(), 1400);
+  }
+}
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest('.act'); if (!b || b.disabled) return;
+  const r = b.getBoundingClientRect(), s = document.createElement('span');
+  s.className = 'rip'; s.style.left = e.clientX - r.left + 'px'; s.style.top = e.clientY - r.top + 'px';
+  b.appendChild(s); setTimeout(() => s.remove(), 700);
+});
+$('pill').parentElement.classList.add('stat');
+$('target').onclick = () => document.querySelector('#nav [data-t=repoTab]').click();
+$('target').onkeydown = e => (e.key === 'Enter' || e.key === ' ') && $('target').click();
+addEventListener('resize', moveInd);
+requestAnimationFrame(moveInd); if (document.fonts) document.fonts.ready.then(moveInd);
+const saved = localStorage.getItem('gh_zip_token');
+if (saved) { $('tok').value = saved; $('remember').checked = true; }
+refresh();
+</script>
+</body>
+</html>
