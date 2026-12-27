@@ -312,6 +312,11 @@ async function api(path, opts = {}, tries = 4) {
       log('GitHub asked to slow down, waiting ' + Math.round(wait / 1000) + 's...');
       await sleep(wait); if (cancelled) throw new DOMException('Cancelled', 'AbortError'); continue;
     }
+    // A one-off 401 or server error can hit a long upload: try that request again.
+    if (connected && (r.status === 401 || r.status >= 500) && i < tries - 1) {
+      log('GitHub returned ' + r.status + ', retrying...');
+      await sleep(3000 * (i + 1)); if (cancelled && !opts.free) throw new DOMException('Cancelled', 'AbortError'); continue;
+    }
     const data = await r.json().catch(() => ({}));
     if (!r.ok) { const e = new Error(data.message || r.statusText); e.status = r.status; throw e; }
     return { data, headers: r.headers };
