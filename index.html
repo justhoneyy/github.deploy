@@ -277,6 +277,29 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
 });
 ['repo', 'branch', 'dest'].forEach(id => $(id).addEventListener('input', refresh));
 
+// GitHub's API rejects big blobs, so larger files are sent as parts.
+const PART = 30 * 1024 * 1024;
+const toB64 = bytes => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = () => no(r.error); r.readAsDataURL(new Blob([bytes])); });
+const joinScript = list => `# Rebuilds the files that were uploaded in parts. Run: python join_large_files.py
+import os
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
+for f in ${JSON.stringify(list)}:
+    names = ["%s.part%03d" % (f["path"], i + 1) for i in range(f["parts"])]
+    if not all(os.path.exists(n) for n in names):
+        print("Skipped (parts missing):", f["path"])
+        continue
+    with open(f["path"], "wb") as out:
+        for n in names:
+            with open(n, "rb") as part:
+                out.write(part.read())
+    if os.path.getsize(f["path"]) == f["size"]:
+        for n in names:
+            os.remove(n)
+        print("Rebuilt:", f["path"])
+    else:
+        print("Size mismatch, parts kept:", f["path"])
+`;
+
 async function api(path, opts = {}, tries = 4) {
   for (let i = 0; i < tries; i++) {
     const r = await fetch(path.startsWith('http') ? path : API + path, {
@@ -341,6 +364,7 @@ async function commit() {
     const first = paths[0].split('/')[0];
     if (paths.every(p => p.includes('/') && p.split('/')[0] === first)) paths = paths.map(p => p.slice(first.length + 1));
   }
+  const rel = paths;
   if (dest) paths = paths.map(p => dest + '/' + p);
 
   busy = true; cancelled = false; locked = false; createdBranch = false; initCommit = false; ctrl = new AbortController();
@@ -364,19 +388,38 @@ async function commit() {
     }
     const baseTree = (await api(`/repos/${repo}/git/commits/${baseSha}`)).data.tree.sha;
 
-    const tree = new Array(paths.length); let done = 0, i = 0;
+    const tree = [], split = []; let done = 0, i = 0;
+    async function send(path, bytes) {
+      if (cancelled) throw new DOMException('Cancelled', 'AbortError');
+      const { data } = await api(`/repos/${repo}/git/blobs`, { method: 'POST', body: { content: await toB64(bytes), encoding: 'base64' } });
+      tree.push({ path, mode: '100644', type: 'blob', sha: data.sha });
+    }
+    // one big file at a time, to keep memory use low
+    let bigQueue = Promise.resolve();
     async function worker() {
       while (i < files.length && !cancelled) {
         const k = i++;
-        const b64 = await files[k].entry.async('base64');
-        const { data } = await api(`/repos/${repo}/git/blobs`, { method: 'POST', body: { content: b64, encoding: 'base64' } });
-        tree[k] = { path: paths[k], mode: '100644', type: 'blob', sha: data.sha };
+        const bytes = await files[k].entry.async('uint8array');
+        if (bytes.length <= PART) await send(paths[k], bytes);
+        else {
+          const run = bigQueue.then(async () => {
+            const n = Math.ceil(bytes.length / PART);
+            for (let j = 0; j < n; j++) {
+              await send(paths[k] + '.part' + String(j + 1).padStart(3, '0'), bytes.subarray(j * PART, (j + 1) * PART));
+              log(`${rel[k]}: part ${j + 1} / ${n}`);
+            }
+            split.push({ path: rel[k], parts: n, size: bytes.length });
+          });
+          bigQueue = run.catch(() => {});
+          await run;
+        }
         done++; setProg(Math.round(done / files.length * 90));
         setBig(done + '/' + files.length);
         if (done % 10 === 0 || done === files.length) log(`Uploaded ${done} / ${files.length} files`);
       }
     }
     await Promise.all([worker(), worker(), worker(), worker()]);
+    if (split.length) await send((dest ? dest + '/' : '') + 'join_large_files.py', new TextEncoder().encode(joinScript(split)));
 
     log('Creating commit...');
     const newTree = (await api(`/repos/${repo}/git/trees`, { method: 'POST', body: { base_tree: baseTree, tree } })).data.sha;
@@ -385,7 +428,7 @@ async function commit() {
     locked = true; $('go').disabled = true; $('goK').textContent = 'Finishing up...';
     await api(`/repos/${repo}/git/refs/heads/${encBranch(branch)}`, { method: 'PATCH', body: { sha: c.sha } });
     setProg(100); busy = false;
-    status('ok', 'Done', files.length + ' files', 'Committed to ' + repo + ' on ' + branch + '. You can undo it from History.'); burst();
+    status('ok', 'Done', files.length + ' files', 'Committed to ' + repo + ' on ' + branch + '. ' + (split.length ? split.length + ' large file(s) were split, run join_large_files.py after cloning.' : 'You can undo it from History.')); burst();
     addHistory({ repo, branch, base: baseSha, sha: c.sha, n: files.length, t: Date.now(), state: 'applied' });
     doneHold = true; files = []; resetRepo(); $('drop').firstElementChild.textContent = 'Drop a .zip here'; refresh();
     log(`https://github.com/${repo}/commit/${c.sha}`, 'ok');
